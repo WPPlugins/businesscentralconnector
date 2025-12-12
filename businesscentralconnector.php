@@ -3,7 +3,7 @@
  * Plugin Name: Business Central Connector
  * Plugin URI: https://help.synfynal.com/articles/index.html
  * Description: Extends WooCommerce API for Business Central integration via Synfynal Connector. Requires Business Central/WooCommerce Connector from AppSource.
- * Version: 1.0.2
+ * Version: 1.1
  * Author: Synfynal
  * Author URI: https://www.synfynal.com/
  * License: GPLv2 or later
