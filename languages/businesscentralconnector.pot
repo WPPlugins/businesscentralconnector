@@ -1,0 +1,21 @@
+# Business Central Connector WordPress Plugin
+# Copyright (C) 2025 Synfynal
+# This file is distributed under the same license as the Business Central Connector plugin.
+# Srdjan Stevic <srdjan@synfynal.com>, 2025.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Business Central Connector 1.1\n"
+"Report-Msgid-Bugs-To: srdjan@synfynal.com\n"
+"POT-Creation-Date: 2025-08-20 12:00+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: Srdjan Stevic <srdjan@synfynal.com>\n"
+"Language-Team: \n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: bccentralconnector.php:113
+msgid "WooCommerce Connector"
+msgstr ""
