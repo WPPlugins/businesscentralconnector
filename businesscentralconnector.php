@@ -3,7 +3,7 @@
  * Plugin Name: Business Central Connector
  * Plugin URI: https://help.synfynal.com/articles/index.html
  * Description: Extends WooCommerce API for Business Central integration via Synfynal Connector. Requires Business Central/WooCommerce Connector from AppSource.
- * Version: 1.1
+ * Version: 1.1.4
  * Author: Synfynal
  * Author URI: https://www.synfynal.com/
  * License: GPLv2 or later
@@ -24,6 +24,7 @@ if (!defined('ABSPATH')) {
  * Sync user role on customer insert via WooCommerce REST API
  * =====================================================================
  */
+
 function bccentralconnector_sync_user_role($user, $request, $creating) {
 
     // Only process requests with correct User-Agent
@@ -100,6 +101,114 @@ function bccentralconnector_deactivate() {
         delete_user_meta($user_id, 'user_role');
     }
 };
+
+/**
+ * =====================================================================
+ * ELEX Role-Based Pricing — discount eligibility
+ *
+ * Exposes `elex_discount_eligible` (boolean) on every WooCommerce
+ * customer REST response. Reads/writes directly from the ELEX option
+ * so it is always in sync with the ELEX plugin settings.
+ *
+ * IMPORTANT: Verify the option name before deploying.
+ * Run this SQL in phpMyAdmin to confirm:
+ *   SELECT option_name FROM wp_options WHERE option_name LIKE '%elex%'
+ * =====================================================================
+ */
+
+// Option name ELEX uses to store its eligible users list.
+define('BCCENTRALCONNECTOR_ELEX_OPTION', 'eh_pricing_discount_product_on_users');
+
+/**
+ * Returns true if the given user ID is in the ELEX eligible users list.
+ */
+function bccentralconnector_elex_is_eligible($user_id) {
+    $settings = get_option(BCCENTRALCONNECTOR_ELEX_OPTION, array());
+    $stored   = isset($settings['users']) ? array_map('intval', (array) $settings['users']) : array();
+    return in_array((int) $user_id, $stored, true);
+}
+
+/**
+ * Adds or removes a user from the ELEX eligible users list.
+ */
+function bccentralconnector_elex_set_eligible($user_id, $eligible) {
+    $settings   = get_option(BCCENTRALCONNECTOR_ELEX_OPTION, array());
+    $stored     = isset($settings['users']) ? array_map('intval', (array) $settings['users']) : array();
+    $user_id    = (int) $user_id;
+    $already_in = in_array($user_id, $stored, true);
+
+    if ($eligible && !$already_in) {
+        $stored[]          = $user_id;
+        $settings['users'] = $stored;
+        update_option(BCCENTRALCONNECTOR_ELEX_OPTION, $settings);
+    } elseif (!$eligible && $already_in) {
+        $settings['users'] = array_values(
+            array_filter($stored, fn($id) => $id !== $user_id)
+        );
+        update_option(BCCENTRALCONNECTOR_ELEX_OPTION, $settings);
+    }
+}
+
+/**
+ * Inject `elex_discount_eligible` into the meta_data array of every
+ * WooCommerce customer REST response, matching the same key/value
+ * format used by user_role.
+ *
+ * GET /wp-json/wc/v3/customers/{id}
+ *     → meta_data will contain: { "key": "elex_discount_eligible", "value": true|false }
+ */
+add_filter('woocommerce_rest_prepare_customer', function($response, $customer, $request) {
+    $data      = $response->get_data();
+    $meta_data = isset($data['meta_data']) ? (array) $data['meta_data'] : array();
+
+    // Remove any raw stored meta entries for this key (WooCommerce saves it as
+    // real user meta when sent in meta_data, producing a duplicate with value "1"/"").
+    $meta_data = array_values(array_filter($meta_data, function($m) {
+        $key = is_array($m) ? ($m['key'] ?? null) : (method_exists($m, 'get_data') ? $m->get_data()['key'] ?? null : null);
+        return $key !== 'elex_discount_eligible';
+    }));
+
+    $meta_data[] = array(
+        'id'    => null,
+        'key'   => 'elex_discount_eligible',
+        'value' => bccentralconnector_elex_is_eligible($data['id']),
+    );
+
+    $data['meta_data'] = $meta_data;
+    $response->set_data($data);
+
+    return $response;
+}, 10, 3);
+
+/**
+ * Sync ELEX eligibility when BC connector sends `elex_discount_eligible`
+ * inside meta_data on customer create/update.
+ *
+ * Example meta_data payload from BC:
+ *   { "key": "elex_discount_eligible", "value": "true" }
+ */
+function bccentralconnector_sync_elex_pricing($user, $request, $creating) {
+
+    // Only process Synfynal requests
+    $user_agent = $request->get_header('user_agent');
+    if (empty($user_agent) || stripos($user_agent, 'Synfynal') === false) {
+        return;
+    }
+
+    $meta_data = $request->get_param('meta_data');
+    if (!is_array($meta_data)) {
+        return;
+    }
+
+    foreach ($meta_data as $meta) {
+        if (isset($meta['key'], $meta['value']) && $meta['key'] === 'elex_discount_eligible') {
+            $eligible = filter_var($meta['value'], FILTER_VALIDATE_BOOLEAN);
+            bccentralconnector_elex_set_eligible($user->ID, $eligible);
+            return;
+        }
+    }
+}
+add_action('woocommerce_rest_insert_customer', 'bccentralconnector_sync_elex_pricing', 20, 3);
 
 /**
  * =====================================================================
