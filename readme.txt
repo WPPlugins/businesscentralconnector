@@ -4,7 +4,7 @@ Tags: Business Central, WooCommerce, integration, ERP, Connector
 Requires at least: 5.0
 Requires PHP: 7.0
 Tested up to: 6.8
-Stable tag: 1.1.5
+Stable tag: 1.1.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: businesscentralconnector
@@ -51,6 +51,9 @@ Yes. Any integration that requires extended WooCommerce metadata handling can be
 *(Replace these placeholders with actual screenshots of your WooCommerce admin and API request.)*
 
 == Changelog ==
+= 1.1.6 =
+* Added the '/bccentralconnector/eligible-roles' edpoint to update eligible user roles.
+
 = 1.1.5 =
 * Added the '/bccentralconnector/user-roles' endpoint to return existing user roles from the webstore.
 * Added the '/bccentralconnector/ping' endpoint to confirm that the plugin exists on the webstore.
@@ -70,6 +73,9 @@ Yes. Any integration that requires extended WooCommerce metadata handling can be
 * Initial release with support for extended WooCommerce REST API metadata handling.
 
 == Upgrade Notice ==
+= 1.1.6 =
+This release introduces the ability to update eligible user roles for discounts via the API.
+
 = 1.1.5 =
 This release introduces the ability to retrieve existing user roles from the webstore via the API.
 

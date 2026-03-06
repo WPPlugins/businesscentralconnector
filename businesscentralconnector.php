@@ -3,7 +3,7 @@
  * Plugin Name: Business Central Connector
  * Plugin URI: https://help.synfynal.com/articles/index.html
  * Description: Extends WooCommerce API for Business Central integration via Synfynal Connector. Requires Business Central/WooCommerce Connector from AppSource.
- * Version: 1.1.5
+ * Version: 1.1.6
  * Author: Synfynal
  * Author URI: https://www.synfynal.com/
  * License: GPLv2 or later
@@ -118,6 +118,7 @@ function bccentralconnector_deactivate() {
 
 // Option name ELEX uses to store its eligible users list.
 define('BCCENTRALCONNECTOR_ELEX_OPTION', 'eh_pricing_discount_product_on_users');
+define('BCCENTRALCONNECTOR_ELEX_ROLE_OPTION', 'eh_pricing_discount_product_price_user_role');
 
 /**
  * Returns true if the given user ID is in the ELEX eligible users list.
@@ -226,6 +227,7 @@ add_action('woocommerce_rest_insert_customer', 'bccentralconnector_sync_elex_pri
  */
 add_action('rest_api_init', 'bccentralconnector_register_user_roles_endpoint');
 add_action('rest_api_init', 'bccentralconnector_register_ping_endpoint');
+add_action('rest_api_init', 'bccentralconnector_register_eligible_roles_endpoint');
 
 function bccentralconnector_register_user_roles_endpoint() {
     register_rest_route(
@@ -321,6 +323,78 @@ function bccentralconnector_get_user_roles(WP_REST_Request $request) {
     }
 
     return rest_ensure_response($roles);
+}
+
+/**
+ * =====================================================================
+ * Custom REST endpoint: POST /wp-json/wc/v3/bccentralconnector/eligible-roles
+ *
+ * Adds the supplied role slugs to the ELEX eligible roles list without
+ * removing any roles that are already stored. Unknown slugs (not
+ * registered in this WordPress installation) are silently discarded.
+ * Resending an already-stored slug has no effect (deduplication).
+ *
+ * Request body (JSON):
+ *   { "roles": ["Company_D", "Company_E"] }
+ *
+ * Response:
+ *   { "eligible_roles": ["Company_A", "Company_B", "Company_D", "Company_E"] }
+ * =====================================================================
+ */
+function bccentralconnector_register_eligible_roles_endpoint() {
+    register_rest_route(
+        'wc/v3',
+        '/bccentralconnector/eligible-roles',
+        array(
+            'methods'             => WP_REST_Server::CREATABLE,
+            'callback'            => 'bccentralconnector_set_eligible_roles',
+            'permission_callback' => 'bccentralconnector_user_roles_permission_check',
+            'args'                => array(
+                'roles' => array(
+                    'required'          => true,
+                    'type'              => 'array',
+                    'items'             => array('type' => 'string'),
+                    'sanitize_callback' => function($value) {
+                        return array_map('sanitize_text_field', (array) $value);
+                    },
+                    'description'       => __('Array of role slugs to add to the ELEX discount-eligible list.', 'businesscentralconnector'),
+                ),
+            ),
+        )
+    );
+}
+
+/**
+ * Callback for POST /wp-json/wc/v3/bccentralconnector/eligible-roles.
+ *
+ * Validates each incoming slug against the registered WordPress roles,
+ * then merges them into the existing `eh_pricing_discount_product_price_user_role`
+ * option — existing roles are never removed.
+ *
+ * @param WP_REST_Request $request
+ * @return WP_REST_Response
+ */
+function bccentralconnector_set_eligible_roles(WP_REST_Request $request) {
+    $allowed_roles = array_keys(wp_roles()->roles);
+    $requested     = (array) $request->get_param('roles');
+
+    // Keep only slugs that actually exist in this WordPress installation.
+    $valid = array_filter($requested, function($slug) use ($allowed_roles) {
+        return in_array($slug, $allowed_roles, true);
+    });
+
+    // Merge with the existing list — do not remove roles that are already stored.
+    $existing = get_option(BCCENTRALCONNECTOR_ELEX_ROLE_OPTION, array());
+    if (!is_array($existing)) {
+        $existing = array();
+    }
+    $merged = array_values(array_unique(array_merge($existing, $valid)));
+
+    update_option(BCCENTRALCONNECTOR_ELEX_ROLE_OPTION, $merged);
+
+    return rest_ensure_response(array(
+        'eligible_roles' => $merged,
+    ));
 }
 
 /**
