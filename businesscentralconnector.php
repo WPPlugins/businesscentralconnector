@@ -3,7 +3,7 @@
  * Plugin Name: Business Central Connector
  * Plugin URI: https://help.synfynal.com/articles/index.html
  * Description: Extends WooCommerce API for Business Central integration via Synfynal Connector. Requires Business Central/WooCommerce Connector from AppSource.
- * Version: 1.1.4
+ * Version: 1.1.5
  * Author: Synfynal
  * Author URI: https://www.synfynal.com/
  * License: GPLv2 or later
@@ -209,6 +209,119 @@ function bccentralconnector_sync_elex_pricing($user, $request, $creating) {
     }
 }
 add_action('woocommerce_rest_insert_customer', 'bccentralconnector_sync_elex_pricing', 20, 3);
+
+add_action('woocommerce_rest_insert_customer', 'bccentralconnector_sync_elex_pricing', 20, 3);
+
+/**
+ * =====================================================================
+ * Custom REST endpoint: GET /wp-json/wc/v3/bccentralconnector/user-roles
+ *
+ * Returns all registered WordPress user roles and their slugs.
+ * Authentication is handled by WooCommerce's built-in consumer key /
+ * secret middleware (routes registered under wc/v3 are protected
+ * automatically). The permission callback additionally requires the
+ * authenticated user to hold the `list_users` capability, and rejects
+ * any request whose User-Agent does not contain "Synfynal".
+ * =====================================================================
+ */
+add_action('rest_api_init', 'bccentralconnector_register_user_roles_endpoint');
+add_action('rest_api_init', 'bccentralconnector_register_ping_endpoint');
+
+function bccentralconnector_register_user_roles_endpoint() {
+    register_rest_route(
+        'wc/v3',
+        '/bccentralconnector/user-roles',
+        array(
+            'methods'             => WP_REST_Server::READABLE,
+            'callback'            => 'bccentralconnector_get_user_roles',
+            'permission_callback' => 'bccentralconnector_user_roles_permission_check',
+        )
+    );
+}
+
+function bccentralconnector_register_ping_endpoint() {
+    register_rest_route(
+        'wc/v3',
+        '/bccentralconnector/ping',
+        array(
+            'methods'             => WP_REST_Server::READABLE,
+            'callback'            => 'bccentralconnector_ping',
+            'permission_callback' => 'bccentralconnector_user_roles_permission_check',
+        )
+    );
+}
+
+function bccentralconnector_ping() {
+    return array();
+}
+
+/**
+ * Permission callback for the user-roles endpoint.
+ *
+ * Validates:
+ *  1. User-Agent header contains "Synfynal" (same guard used by other handlers).
+ *  2. The WooCommerce-authenticated user has the `list_users` capability,
+ *     which is satisfied by any administrator or shop manager API key.
+ *
+ * @param WP_REST_Request $request
+ * @return true|WP_Error
+ */
+function bccentralconnector_user_roles_permission_check(WP_REST_Request $request) {
+    // 1. Validate User-Agent
+    $user_agent = $request->get_header('user_agent');
+    if (empty($user_agent) || stripos($user_agent, 'Synfynal') === false) {
+        return new WP_Error(
+            'rest_forbidden_user_agent',
+            __('Invalid User-Agent.', 'businesscentralconnector'),
+            array('status' => 403)
+        );
+    }
+
+    // 2. Require an authenticated user with sufficient capability.
+    //    WooCommerce consumer key / secret authentication runs before this
+    //    callback and sets the current user; unauthenticated requests will
+    //    have no user and therefore fail the capability check.
+    if (!current_user_can('list_users')) {
+        return new WP_Error(
+            'rest_forbidden',
+            __('You do not have permission to access this resource.', 'businesscentralconnector'),
+            array('status' => 401)
+        );
+    }
+
+    return true;
+}
+
+/**
+ * Callback for GET /wp-json/wc/v3/bccentralconnector/user-roles.
+ *
+ * Returns a JSON array of objects, each with:
+ *   - slug : the role key used internally by WordPress (e.g. "shop_manager")
+ *   - name : the human-readable, translated role label (e.g. "Shop manager")
+ *
+ * Example response:
+ * [
+ *   { "slug": "administrator", "name": "Administrator" },
+ *   { "slug": "editor",        "name": "Editor" },
+ *   { "slug": "shop_manager",  "name": "Shop manager" },
+ *   ...
+ * ]
+ *
+ * @param WP_REST_Request $request
+ * @return WP_REST_Response
+ */
+function bccentralconnector_get_user_roles(WP_REST_Request $request) {
+    $roles = array();
+
+    foreach (wp_roles()->roles as $slug => $role_data) {
+        $roles[] = array(
+            'slug' => $slug,
+            'name' => translate_user_role($role_data['name']),
+        );
+    }
+
+    return rest_ensure_response($roles);
+}
 
 /**
  * =====================================================================
