@@ -3,7 +3,7 @@
  * Plugin Name: Business Central Connector
  * Plugin URI: https://help.synfynal.com/articles/index.html
  * Description: Extends WooCommerce API for Business Central integration via Synfynal Connector. Requires Business Central/WooCommerce Connector from AppSource.
- * Version: 1.1.6
+ * Version: 1.1.7
  * Author: Synfynal
  * Author URI: https://www.synfynal.com/
  * License: GPLv2 or later
@@ -212,6 +212,47 @@ function bccentralconnector_sync_elex_pricing($user, $request, $creating) {
 add_action('woocommerce_rest_insert_customer', 'bccentralconnector_sync_elex_pricing', 20, 3);
 
 add_action('woocommerce_rest_insert_customer', 'bccentralconnector_sync_elex_pricing', 20, 3);
+
+/**
+ * =====================================================================
+ * Polylang translation sync via REST API
+ *
+ * When a PUT/POST to /wp-json/wc/v3/products/{id} includes
+ *   { "key": "should_update", "value": "true" }
+ * in meta_data, this simulates an admin Save by creating a valid
+ * Polylang nonce and calling wp_update_post in admin context.
+ * This fires save_post with all hooks — including Polylang's sync
+ * to translated products — exactly as the admin Save button does.
+ * =====================================================================
+ */
+function bccentralconnector_handle_product_update(WC_Product $product, WP_REST_Request $request, bool $creating) {
+    $user_agent = $request->get_header('user_agent');
+    if (empty($user_agent) || stripos($user_agent, 'Synfynal') === false) {
+        return;
+    }
+
+    $meta_data = $request->get_param('meta_data');
+    if (!is_array($meta_data)) {
+        return;
+    }
+
+    foreach ($meta_data as $meta) {
+        if (isset($meta['key'], $meta['value']) && $meta['key'] === 'should_update') {
+            if (filter_var($meta['value'], FILTER_VALIDATE_BOOLEAN)) {
+                // Provide a valid Polylang nonce and briefly set admin context so
+                // Polylang's save_post handler passes its security checks and
+                // propagates meta to all translated product variants.
+                $_POST['pll_nonce'] = wp_create_nonce('pll_language');
+                add_filter('is_admin', '__return_true');
+                wp_update_post(array('ID' => $product->get_id()));
+                remove_filter('is_admin', '__return_true');
+                unset($_POST['pll_nonce']);
+            }
+            return;
+        }
+    }
+}
+add_action('woocommerce_rest_insert_product_object', 'bccentralconnector_handle_product_update', 10, 3);
 
 /**
  * =====================================================================
