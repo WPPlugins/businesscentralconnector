@@ -3,7 +3,7 @@
  * Plugin Name: Business Central Connector
  * Plugin URI: https://help.synfynal.com/articles/index.html
  * Description: Extends WooCommerce API for Business Central integration via Synfynal Connector. Requires Business Central/WooCommerce Connector from AppSource.
- * Version: 1.1.7
+ * Version: 1.2.0
  * Author: Synfynal
  * Author URI: https://www.synfynal.com/
  * License: GPLv2 or later
@@ -219,10 +219,16 @@ add_action('woocommerce_rest_insert_customer', 'bccentralconnector_sync_elex_pri
  *
  * When a PUT/POST to /wp-json/wc/v3/products/{id} includes
  *   { "key": "should_update", "value": "true" }
- * in meta_data, this simulates an admin Save by creating a valid
- * Polylang nonce and calling wp_update_post in admin context.
- * This fires save_post with all hooks — including Polylang's sync
- * to translated products — exactly as the admin Save button does.
+ * in meta_data, two sync steps run:
+ *
+ * 1. wp_update_post in admin context (with wp_is_rest_endpoint returning
+ *    false) so Polylang's save_post handler fires and propagates price,
+ *    stock, and other meta to translated variants.
+ *
+ * 2. Direct Polylang API call (pll_get_post_translations + pll_get_term +
+ *    wp_set_object_terms) to sync product_cat because Polylang's taxonomy
+ *    sync still checks the REST_REQUEST PHP constant, which is defined for
+ *    the entire request and cannot be unset at runtime.
  * =====================================================================
  */
 function bccentralconnector_handle_product_update(WC_Product $product, WP_REST_Request $request, bool $creating) {
@@ -239,20 +245,71 @@ function bccentralconnector_handle_product_update(WC_Product $product, WP_REST_R
     foreach ($meta_data as $meta) {
         if (isset($meta['key'], $meta['value']) && $meta['key'] === 'should_update') {
             if (filter_var($meta['value'], FILTER_VALIDATE_BOOLEAN)) {
-                // Provide a valid Polylang nonce and briefly set admin context so
-                // Polylang's save_post handler passes its security checks and
-                // propagates meta to all translated product variants.
+                $product_id = $product->get_id();
+
+                // 1. Sync price, stock, and other meta to translated variants by
+                //    triggering Polylang's save_post handler in admin context.
+                //    We temporarily hide REST_REQUEST so Polylang does not bail early.
                 $_POST['pll_nonce'] = wp_create_nonce('pll_language');
                 add_filter('is_admin', '__return_true');
-                wp_update_post(array('ID' => $product->get_id()));
+                add_filter('wp_is_rest_endpoint', '__return_false');
+                wp_update_post(array('ID' => $product_id));
+                remove_filter('wp_is_rest_endpoint', '__return_false');
                 remove_filter('is_admin', '__return_true');
                 unset($_POST['pll_nonce']);
+
+                // 2. Sync product_cat directly via Polylang API because Polylang's
+                //    save_post taxonomy sync still skips when REST_REQUEST is defined
+                //    as a constant (which cannot be overridden at runtime).
+                bccentralconnector_sync_product_categories_to_translations($product_id);
             }
             return;
         }
     }
 }
 add_action('woocommerce_rest_insert_product_object', 'bccentralconnector_handle_product_update', 10, 3);
+
+/**
+ * Syncs product_cat terms from a source product to all its Polylang
+ * translations using the Polylang public API.
+ *
+ * For each translated product, the source category IDs are mapped to
+ * their equivalents in the target language via pll_get_term(). If a
+ * translated term does not exist for a given category, the original
+ * term ID is used as a fallback so the category always lands somewhere.
+ *
+ * @param int $product_id Source WooCommerce product post ID.
+ */
+function bccentralconnector_sync_product_categories_to_translations(int $product_id): void {
+    if (!function_exists('pll_get_post_translations') || !function_exists('pll_get_term')) {
+        return;
+    }
+
+    $translations = pll_get_post_translations($product_id);
+    if (count($translations) <= 1) {
+        return;
+    }
+
+    $cat_ids = wp_get_object_terms($product_id, 'product_cat', array('fields' => 'ids'));
+    if (is_wp_error($cat_ids) || empty($cat_ids)) {
+        // Still propagate an empty set so stale categories are cleared on translations.
+        $cat_ids = array();
+    }
+
+    foreach ($translations as $lang => $tr_id) {
+        if ((int) $tr_id === $product_id) {
+            continue;
+        }
+
+        $translated_ids = array();
+        foreach ($cat_ids as $cat_id) {
+            $tr_cat          = pll_get_term((int) $cat_id, $lang);
+            $translated_ids[] = $tr_cat ? (int) $tr_cat : (int) $cat_id;
+        }
+
+        wp_set_object_terms((int) $tr_id, $translated_ids, 'product_cat');
+    }
+}
 
 /**
  * =====================================================================
