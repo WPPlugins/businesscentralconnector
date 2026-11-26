@@ -2,8 +2,8 @@
 /**
  * Plugin Name:       Synfynal Connector for Business Central
  * Plugin URI:        https://www.synfynal.com/resources/help/webstore-plugin
- * Description:       B2B price lists from Microsoft Dynamics 365 Business Central in WooCommerce, plus customer roles, role pricing and translations: the store side of the WooCommerce Connector.
- * Version:           2.0.0
+ * Description:       Connects WooCommerce to Microsoft Dynamics 365 Business Central: the store side of the WooCommerce Connector, with B2B price lists, customer groups and translations.
+ * Version:           2.0.1
  * Requires at least: 6.7
  * Requires PHP:      8.1
  * Requires Plugins:  woocommerce
@@ -30,7 +30,7 @@ defined( 'ABSPATH' ) || exit;
  * version guard has passed.
  */
 
-define( 'BCCENTRALCONNECTOR_VERSION', '2.0.0' );
+define( 'BCCENTRALCONNECTOR_VERSION', '2.0.1' );
 define( 'BCCENTRALCONNECTOR_PLUGIN_FILE', __FILE__ );
 define( 'BCCENTRALCONNECTOR_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'BCCENTRALCONNECTOR_PLUGIN_URL', plugin_dir_url( __FILE__ ) );

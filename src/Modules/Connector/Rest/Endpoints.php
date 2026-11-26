@@ -101,7 +101,7 @@ final class Endpoints {
 						'sanitize_callback' => static function ( $value ) {
 							return array_map( 'sanitize_text_field', (array) $value );
 						},
-						'description'       => __( 'Array of role slugs to add to the ELEX discount-eligible list.', 'businesscentralconnector' ),
+						'description'       => __( 'Array of role slugs to add to the discount-eligible list.', 'businesscentralconnector' ),
 					),
 				),
 			)

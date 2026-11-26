@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: Synfynal Connector for Business Central 2.0.0\n"
+"Project-Id-Version: Synfynal Connector for Business Central 2.0.1\n"
 "Report-Msgid-Bugs-To: https://github.com/synfynal/business-central-connector/issues\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -26,7 +26,7 @@ msgstr ""
 
 #. Description of the plugin
 #: businesscentralconnector.php
-msgid "B2B price lists from Microsoft Dynamics 365 Business Central in WooCommerce, plus customer roles, role pricing and translations: the store side of the WooCommerce Connector."
+msgid "Connects WooCommerce to Microsoft Dynamics 365 Business Central: the store side of the WooCommerce Connector, with B2B price lists, customer groups and translations."
 msgstr ""
 
 #. Author of the plugin
@@ -58,7 +58,7 @@ msgid "WooCommerce Connector"
 msgstr ""
 
 #: src/Modules/Connector/Rest/Endpoints.php:104
-msgid "Array of role slugs to add to the ELEX discount-eligible list."
+msgid "Array of role slugs to add to the discount-eligible list."
 msgstr ""
 
 #: src/Modules/Connector/Rest/Endpoints.php:134

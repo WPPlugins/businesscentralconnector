@@ -3,7 +3,7 @@
         'name' => 'synfynal/business-central-connector',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => 'ddba881a4235b7593d8da5356e79798974714dfb',
+        'reference' => '62383a29778367f597c200e9e7b6dc93cec49db3',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -13,7 +13,7 @@
         'synfynal/business-central-connector' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => 'ddba881a4235b7593d8da5356e79798974714dfb',
+            'reference' => '62383a29778367f597c200e9e7b6dc93cec49db3',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),
