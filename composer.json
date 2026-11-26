@@ -1,0 +1,19 @@
+{
+    "name": "synfynal/business-central-connector",
+    "description": "Business Central Connector — the store side of the WooCommerce Connector for Business Central: B2B price lists and rules for WooCommerce.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=8.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "Synfynal\\BusinessCentralConnector\\": "src/"
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "config": {
+        "optimize-autoloader": true
+    }
+}
